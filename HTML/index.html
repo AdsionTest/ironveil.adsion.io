@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#070b0e">
+  <title>IRON VEIL — 3D Tactical Arena</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="glcanvas" aria-label="3D game viewport"></canvas>
+  <div id="scanlines"></div>
+  <div id="vignette"></div>
+  <div id="damageVignette"></div>
+  <div id="lowHealth"></div>
+  <div id="adsVignette"></div>
+  <div id="bloodOverlay"></div>
+  <div id="flashOverlay"></div>
+
+  <!-- ===================== IN-GAME HUD ===================== -->
+  <div id="hud" class="hidden">
+    <div id="compassPanel">
+      <canvas id="compassCanvas" width="640" height="34"></canvas>
+      <div id="compassBearing">000</div>
+    </div>
+
+    <div id="scoreHud">
+      <div class="teamScore blue"><span class="teamTag">AZURE</span><span id="scoreBlue">0</span></div>
+      <div class="matchClockWrap">
+        <div id="matchClock">08:00</div>
+        <div id="matchMode">TEAM DEATHMATCH · FIRST TO 30</div>
+      </div>
+      <div class="teamScore red"><span id="scoreRed">0</span><span class="teamTag">CRIMSON</span></div>
+    </div>
+
+    <div id="minimapPanel">
+      <div class="panelLabel"><span>SECTOR</span><span class="live">LIVE</span></div>
+      <canvas id="minimapCanvas" width="190" height="190"></canvas>
+      <div id="minimapFooter"><span>N</span><span id="minimapPos">0 / 0</span></div>
+    </div>
+
+    <div id="killfeed"></div>
+    <div id="radioFeed"></div>
+
+    <div id="worldMarkers"></div>
+
+    <div id="crosshair">
+      <div class="ch-dot"></div>
+      <div class="ch-bar ch-top"></div>
+      <div class="ch-bar ch-bottom"></div>
+      <div class="ch-bar ch-left"></div>
+      <div class="ch-bar ch-right"></div>
+      <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div id="adsReticle">
+      <div class="ar-ring"></div>
+      <div class="ar-dot"></div>
+      <div class="ar-tick ar-t"></div><div class="ar-tick ar-b"></div>
+      <div class="ar-tick ar-l"></div><div class="ar-tick ar-r"></div>
+      <span>HOLO</span>
+    </div>
+
+    <div id="vitalsPanel">
+      <div class="vitalsHead"><span class="callsign">YOU</span><span class="vitalsLabel">VITALS</span></div>
+      <div class="barRow"><div class="barIcon">HP</div><div class="barTrack"><div id="healthFill" class="barFill"></div></div><div id="healthText">100</div></div>
+      <div class="barRow"><div class="barIcon armor">AR</div><div class="barTrack"><div id="armorFill" class="barFill armor"></div></div><div id="armorText">75</div></div>
+      <div id="statusChips">
+        <span id="shieldChip" class="chip shield">SHIELD</span>
+        <span id="sprintChip" class="chip">SPRINT</span>
+        <span id="crouchChip" class="chip">CROUCH</span>
+        <span id="viewChip" class="chip active">F5 · 1ST</span>
+      </div>
+    </div>
+
+    <div id="squadPanel">
+      <div class="panelLabel"><span>SQUAD</span><span>AZURE</span></div>
+      <div id="squadList"></div>
+    </div>
+
+    <div id="weaponPanel">
+      <div id="weaponName">VK-7 PULSE RIFLE</div>
+      <div class="ammoLine"><span id="ammoMag">30</span><span id="ammoDivider">/</span><span id="ammoReserve">180</span></div>
+      <div id="ammoMeta"><span id="grenadeCount">◈ 3</span><span id="flashCount">✦ 0</span><span id="fireMode">AUTO</span><span id="weaponSlotLabel">1</span></div>
+      <div id="weaponSlots">
+        <div class="slot active" data-slot="0"><span>1</span><b>VK-7</b></div>
+        <div class="slot" data-slot="1"><span>2</span><b>M9</b></div>
+        <div class="slot" data-slot="2"><span>3</span><b>KNIFE</b></div>
+      </div>
+    </div>
+
+    <div id="reloadBarWrap"><div id="reloadBar"></div><span id="reloadText">RELOADING</span></div>
+
+    <div id="deathScreen" class="hidden">
+      <div class="deathKicker">SIGNAL LOST</div>
+      <div class="deathTitle">YOU WERE ELIMINATED</div>
+      <div id="deathBy">BY VIPER</div>
+      <div class="respawnLine"><span>REDEPLOYING IN</span><b id="respawnCount">4</b></div>
+      <div id="deathTip">Stay close to cover. Listen for footsteps.</div>
+    </div>
+
+    <div id="grenadeWarn" class="hidden"><span class="warnIcon">!</span><span>GRENADE</span><b id="grenadeDist">0m</b></div>
+    <div id="announce" class="hidden"></div>
+
+    <div id="scoreboard" class="hidden">
+      <div class="sbHead">
+        <div class="sbTitle">TACTICAL ROSTER</div>
+        <div class="sbSub">AZURE <span id="sbBlue">0</span> — <span id="sbRed">0</span> CRIMSON</div>
+      </div>
+      <div class="sbTableHead"><span>OPERATOR</span><span>ROLE</span><span>K</span><span>D</span><span>HS</span><span>STATUS</span></div>
+      <div id="scoreboardRows"></div>
+      <div class="sbHint">TAB TO CLOSE · CLICK RESUME TO RETURN</div>
+    </div>
+
+    <div id="controlsHint">
+      <span><b>WASD</b> MOVE</span><span><b>SHIFT</b> SPRINT</span><span><b>SHIFT×2</b> SLIDE</span><span><b>C</b> CROUCH</span><span><b>R</b> RELOAD</span><span><b>G</b> FRAG</span><span><b>F</b> FLASH</span><span><b>F5</b> VIEW</span><span><b>V</b> MELEE</span><span><b>TAB</b> ROSTER</span>
+    </div>
+    <div id="fpsCounter" class="hidden">60 FPS</div>
+  </div>
+
+  <!-- ===================== MAIN MENU ===================== -->
+  <div id="startScreen">
+    <div class="menuTop">
+      <div class="brandMark"><span class="brandGlyph">◆</span><span>VANGUARD DYNAMICS / SIM-04</span></div>
+      <div class="menuTopRight"><span class="onlineDot"></span><span>OFFLINE SIMULATION</span><span>BUILD 1.0.7</span></div>
+    </div>
+
+    <div class="menuGrid">
+      <div class="menuLeft">
+        <div class="eyebrow">TACTICAL COMBAT SIMULATOR</div>
+        <h1>IRON<span>VEIL</span></h1>
+        <div class="titleRule"><i></i><span>CLOSE QUARTERS / LIVE FIRE EXERCISE</span></div>
+        <p class="briefing">A derelict foundry. Two squads. One objective. Break the enemy's momentum with disciplined fire, flanking routes and smart use of cover — the opposing squad is driven by a full tactical AI.</p>
+        <p class="briefing briefingCn">废弃铸造厂，4 v 4 团队死斗。与三名 AI 队友协同，率先取得 30 次击杀。敌人会利用掩体、侧翼包抄、投掷手雷，并通过枪声与队友共享你的位置。</p>
+
+        <div class="difficultyBlock">
+          <div class="fieldLabel">SELECT THREAT LEVEL</div>
+          <div id="difficultyButtons" class="difficultyButtons">
+            <button data-diff="recruit"><b>RECRUIT</b><small>Forgiving</small></button>
+            <button data-diff="regular" class="active"><b>REGULAR</b><small>Balanced</small></button>
+            <button data-diff="veteran"><b>VETERAN</b><small>Deadly</small></button>
+            <button data-diff="elite"><b>ELITE</b><small>Ruthless</small></button>
+          </div>
+          <div id="difficultyDesc">Competent soldiers that use cover and flank.</div>
+        </div>
+
+        <div class="menuActions">
+          <button id="deployBtn" class="deployBtn"><span>DEPLOY TO FOUNDRY <small>部署至铸造厂</small></span><b>→</b></button>
+          <div class="menuHint">Click deploys and captures your mouse. Press <b>ESC</b> to pause. · 点击部署并锁定鼠标，ESC 暂停。</div>
+        </div>
+      </div>
+
+      <div class="menuRight">
+        <div class="dossierCard">
+          <div class="dossierTop"><span>MISSION DOSSIER</span><span class="dossierCode">VD-04</span></div>
+          <div class="dossierMap">
+            <div class="mapGrid"></div>
+            <div class="mapBlip b1"></div><div class="mapBlip b2"></div><div class="mapBlip b3"></div>
+            <div class="mapBlip r1"></div><div class="mapBlip r2"></div><div class="mapBlip r3"></div>
+            <div class="mapLabel ml1">FOUNDRY FLOOR</div>
+            <div class="mapLabel ml2">SECTOR 7-G</div>
+          </div>
+          <div class="dossierStats">
+            <div><span>MODE</span><b>TEAM DEATHMATCH</b></div>
+            <div><span>SQUAD</span><b>4 v 4</b></div>
+            <div><span>SCORE LIMIT</span><b>30 KILLS</b></div>
+          </div>
+          <div class="dossierNote"><span class="warnBar"></span>HOSTILE AI USES VISION, SOUND, COVER, SUPPRESSION AND GRENADES.</div>
+        </div>
+
+        <div class="controlsCard">
+          <div class="fieldLabel">FIELD CONTROLS</div>
+          <div class="controlGrid">
+            <div><kbd>W A S D</kbd><span>MOVE</span></div>
+            <div><kbd>MOUSE</kbd><span>AIM</span></div>
+            <div><kbd>LMB</kbd><span>FIRE</span></div>
+            <div><kbd>RMB</kbd><span>AIM DOWN SIGHT</span></div>
+            <div><kbd>SHIFT</kbd><span>SPRINT / ×2 SLIDE</span></div>
+            <div><kbd>C</kbd><span>CROUCH</span></div>
+            <div><kbd>SPACE</kbd><span>JUMP</span></div>
+            <div><kbd>R</kbd><span>RELOAD</span></div>
+            <div><kbd>G</kbd><span>FRAG GRENADE</span></div>
+            <div><kbd>F</kbd><span>FLASHBANG</span></div>
+            <div><kbd>F5</kbd><span>CAMERA VIEW</span></div>
+            <div><kbd>V</kbd><span>KNIFE</span></div>
+            <div><kbd>1 / 2 / 3</kbd><span>RIFLE / PISTOL / KNIFE</span></div>
+            <div><kbd>TAB</kbd><span>SCOREBOARD</span></div>
+          </div>
+        </div>
+
+        <div class="settingsCard">
+          <div class="qualityBlock">
+            <div class="fieldLabel">GRAPHICS QUALITY / 画质</div>
+            <div id="qualityButtons" class="qualityButtons">
+              <button data-quality="low"><b>LOW</b><small>低配</small></button>
+              <button data-quality="medium" class="active"><b>MEDIUM</b><small>中配</small></button>
+              <button data-quality="high"><b>HIGH</b><small>高配</small></button>
+            </div>
+            <div id="qualityDesc" class="qualityDesc">标准画质：实时阴影、完整武器模型。</div>
+          </div>
+          <label>SENSITIVITY <input id="sensRange" type="range" min="0.2" max="3" step="0.05" value="1"><span id="sensVal">1.00</span></label>
+          <label>VOLUME <input id="volRange" type="range" min="0" max="1" step="0.05" value="0.7"><span id="volVal">70%</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="menuFooter">
+      <span>WASD TO SURVIVE. COVER TO WIN.</span>
+      <span>WEBGL 2 · PROCEDURAL AUDIO · ZERO DOWNLOADS</span>
+    </div>
+  </div>
+
+  <!-- ===================== PAUSE ===================== -->
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="pauseCard">
+      <div class="eyebrow">SIMULATION SUSPENDED</div>
+      <h2>TACTICAL PAUSE</h2>
+      <div class="pauseScore"><span class="blue">AZURE <b id="pauseBlue">0</b></span><i>:</i><span class="red"><b id="pauseRed">0</b> CRIMSON</span></div>
+      <div class="pauseBtns">
+        <button id="resumeBtn" class="deployBtn"><span>RESUME COMBAT</span><b>→</b></button>
+        <button id="pauseRestartBtn" class="ghostBtn">RESTART MATCH</button>
+        <button id="quitBtn" class="ghostBtn danger">ABANDON SIMULATION</button>
+      </div>
+      <div class="pauseSettings">
+        <div class="fieldLabel">GRAPHICS QUALITY / 画质</div>
+        <div id="pauseQualityButtons" class="qualityButtons compact">
+          <button data-quality="low"><b>LOW</b><small>低配</small></button>
+          <button data-quality="medium" class="active"><b>MEDIUM</b><small>中配</small></button>
+          <button data-quality="high"><b>HIGH</b><small>高配</small></button>
+        </div>
+        <div id="pauseQualityDesc" class="qualityDesc">标准画质：实时阴影、完整武器模型。</div>
+        <label>MOUSE SENSITIVITY <input id="pauseSens" type="range" min="0.2" max="3" step="0.05" value="1"><span id="pauseSensVal">1.00</span></label>
+        <label>MASTER VOLUME <input id="pauseVol" type="range" min="0" max="1" step="0.05" value="0.7"><span id="pauseVolVal">70%</span></label>
+      </div>
+      <div class="pauseHint">Tip: crouching reduces your detection range and tightens your spread.<br>提示：蹲下可缩短敌人发现你的距离并提高射击精度。</div>
+    </div>
+  </div>
+
+  <!-- ===================== MATCH END ===================== -->
+  <div id="endScreen" class="overlay hidden">
+    <div class="endCard">
+      <div id="endKicker" class="eyebrow">SIMULATION COMPLETE</div>
+      <h2 id="endTitle">VICTORY</h2>
+      <div id="endScore" class="endScore">30 : 21</div>
+      <div class="endStats">
+        <div><span>KILLS</span><b id="endKills">0</b></div>
+        <div><span>DEATHS</span><b id="endDeaths">0</b></div>
+        <div><span>HEADSHOTS</span><b id="endHs">0</b></div>
+        <div><span>ACCURACY</span><b id="endAcc">0%</b></div>
+        <div><span>BEST STREAK</span><b id="endStreak">0</b></div>
+        <div><span>SCORE</span><b id="endScorePoints">0</b></div>
+      </div>
+      <div id="endMvp" class="endMvp">MATCH MVP — <b>YOU</b></div>
+      <div class="endBtns">
+        <button id="replayBtn" class="deployBtn"><span>RUN IT AGAIN</span><b>↻</b></button>
+        <button id="menuBtn" class="ghostBtn">RETURN TO BRIEFING</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="clickToPlay" class="overlay hidden">
+    <div class="clickCard">
+      <div class="clickIcon">◎</div>
+      <h3>CLICK TO CAPTURE MOUSE</h3>
+      <p>Your cursor must be locked to aim. Press <b>ESC</b> to release and pause.</p>
+    </div>
+  </div>
+
+  <div id="loadingError" class="overlay hidden">
+    <div class="clickCard">
+      <div class="clickIcon">!</div>
+      <h3>RENDERER OFFLINE</h3>
+      <p id="loadingErrorText">This experience requires WebGL 2 and a modern browser.</p>
+    </div>
+  </div>
+
+  <script src="js/math.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
